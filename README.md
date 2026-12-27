@@ -47,3 +47,7 @@ What setup does: links one skill for each agent, and gets [yt-dlp](https://githu
 ## For developers
 
 The program is one Swift file, `skills/reel-inbox/src/reel.swift`. `./build.sh` rebuilds the ready-made copy (needs Apple's developer tools). `python3 tests/test_reel.py` runs the offline tests (needs ffmpeg to make sample clips).
+
+## License
+
+[MIT](LICENSE). yt-dlp is a separate project with its own license; setup downloads it from its makers.
