@@ -1,6 +1,6 @@
 {
   "name": "reel-inbox",
-  "owner": { "name": "Hudson Miller" },
+  "owner": { "name": "Send to Murph" },
   "plugins": [
     { "name": "reel-inbox", "source": "./", "description": "Copy a reel, then tell your agent what you want." }
   ]

@@ -149,7 +149,8 @@ func handoffOff() -> Bool {
 }
 
 func howToSend() -> String {
-    handoffOff()
+    if savedMailbox() != nil { return "On the phone: Share > Share to... > Send to Murph, or DM the reel to Murph if that is connected, or Share > Copy link. Or paste the link into this chat." }
+    return handoffOff()
         ? "Handoff is turned off on this Mac, so links copied on an iPhone cannot get here. Turn it on once: System Settings > General > "
             + "AirDrop & Handoff > Allow Handoff between this Mac and your iCloud devices. Check the same switch on the iPhone "
             + "(Settings > General > AirDrop & Handoff). Then copy the link again. Or just paste the link into this chat."
@@ -157,22 +158,237 @@ func howToSend() -> String {
             + "paste the link into this chat."
 }
 
-/// The copied link plus one honest line on whether it is new. Copies carry no time, but each one has a number.
-func copied() throws -> (Link, String) {
+// MARK: mailbox (optional: reels sent with "Share to" or a DM to Murph)
+
+let mailboxHome = vars["REEL_MAILBOX"] ?? "https://sendtomurph.com"  // our hosted mailbox
+
+/// Says no to every redirect, so a key or a download can never be led to another site.
+final class StayPut: NSObject, URLSessionTaskDelegate {
+    func urlSession(_ s: URLSession, task: URLSessionTask, willPerformHTTPRedirection r: HTTPURLResponse, newRequest: URLRequest, completionHandler done: @escaping (URLRequest?) -> Void) { done(nil) }
+}
+
+/// Tries once more when it fails quickly, which is usually a hiccup. A slow failure is not tried again, so nobody waits twice.
+func ask(_ url: URL, _ method: String = "GET", key: String? = nil, body: [String: Any]? = nil, saveTo: URL? = nil, wait: Double = 4) -> HTTPURLResponse? {
+    let start = Date(), first = askOnce(url, method, key: key, body: body, saveTo: saveTo, wait: wait)
+    if (first?.statusCode ?? 500) < 500 || Date().timeIntervalSince(start) > 1 { return first }
+    Thread.sleep(forTimeInterval: 0.3)
+    return askOnce(url, method, key: key, body: body, saveTo: saveTo, wait: wait)
+}
+
+func askOnce(_ url: URL, _ method: String, key: String?, body: [String: Any]?, saveTo: URL?, wait: Double) -> HTTPURLResponse? {
+    let limits = URLSessionConfiguration.ephemeral
+    (limits.timeoutIntervalForRequest, limits.timeoutIntervalForResource) = (min(wait, 20), wait)
+    var q = URLRequest(url: url), answer: HTTPURLResponse?
+    q.httpMethod = method
+    if let k = key { q.setValue("Bearer " + k, forHTTPHeaderField: "Authorization") }
+    if let b = body { q.httpBody = try? JSONSerialization.data(withJSONObject: b) }
+    let done = DispatchSemaphore(value: 0), session = URLSession(configuration: limits, delegate: StayPut(), delegateQueue: nil)
+    session.downloadTask(with: q) { f, r, _ in
+        if let f = f, let r = r as? HTTPURLResponse {
+            answer = r
+            if let to = saveTo { try? fm.removeItem(at: to); try? fm.moveItem(at: f, to: to) }
+        }
+        done.signal()
+    }.resume()
+    done.wait()
+    session.finishTasksAndInvalidate()
+    return answer
+}
+
+func askJSON(_ url: URL, _ method: String = "GET", key: String, body: [String: Any]? = nil) -> [String: Any]? {
+    let f = fm.temporaryDirectory.appendingPathComponent("reel-" + UUID().uuidString)
+    defer { try? fm.removeItem(at: f) }
+    return ask(url, method, key: key, body: body, saveTo: f)?.statusCode == 200 ? readJSON(f) : nil
+}
+
+struct Mailbox {
+    var url: URL, read: String
+    /// Made from the read key, and cannot be turned back into it. The phone gets only this one.
+    var send: String { "s_" + hex(SHA256.hash(data: Data(("send:" + read.dropFirst(2)).utf8))) }
+    func at(_ p: String) -> URL { url.appendingPathComponent(p) }
+}
+let mailboxFile = own.appendingPathComponent("mailbox.json"), button = own.appendingPathComponent("Send to Murph.shortcut")
+
+func mailboxURL(_ s: String) -> URL? {
+    guard let u = URL(string: s), let h = u.host, u.user == nil, u.scheme == "https" || (u.scheme == "http" && h == "127.0.0.1") else { return nil }
+    return u
+}
+
+func savedMailbox() -> Mailbox? {
+    guard let d = readJSON(mailboxFile), let u = mailboxURL(d["url"] as? String ?? ""), let k = d["read"] as? String else { return nil }
+    return Mailbox(url: u, read: k)
+}
+
+/// Something sent from the phone. Everything in it came over the internet, so it is checked again here.
+struct Sent {
+    var id: String, when: Double, how: String, link: Link?, file: URL?, caption: String, raw: [String: Any]
+    init?(_ d: [String: Any]) {
+        guard let i = found(#"^([\w-]{1,60})$"#, d["id"] as? String ?? ""), let w = d["when"] as? Double else { return nil }
+        (id, when, raw, caption) = (i, w, d, d["caption"] as? String ?? "")
+        how = d["from"] as? String == "murph" ? "a DM to Murph" : "Share to"
+        link = (d["link"] as? String).flatMap { try? parseLink($0) }
+        file = (d["file"] as? String).flatMap { URL(string: $0) }.flatMap { metaServer($0) ? $0 : nil }
+        if link == nil && file == nil { return nil }
+    }
+}
+
+func metaServer(_ u: URL) -> Bool {
+    u.scheme == "https" && u.user == nil && u.port == nil && ["fbsbx.com", "fbcdn.net", "cdninstagram.com"].contains { (u.host ?? "").hasSuffix("." + $0) }
+}
+
+/// A reel DMed to Murph comes as Instagram's own address for the video, so it needs no yt-dlp.
+func fetchSent(_ s: Sent) throws -> Found {
+    let folder = try workFolder("sent:" + s.id), saved = folder.appendingPathComponent("source.json")
+    func done(_ name: String) throws -> Found {
+        let f = folder.appendingPathComponent(name)
+        var r = Found(folder: folder, meta: ["description": s.caption], id: f.path)
+        if name.hasSuffix(".jpg") { r.meta["photo"] = f.path; return r }
+        r.video = f
+        r.folder = folder.appendingPathComponent("v01")
+        try fm.createDirectory(at: r.folder, withIntermediateDirectories: true)
+        return r
+    }
+    if let n = readJSON(saved)?["file"] as? String, fm.fileExists(atPath: folder.appendingPathComponent(n).path) { return try done(n) }
+    let tmp = folder.appendingPathComponent("dl-" + UUID().uuidString)
+    defer { try? fm.removeItem(at: tmp) }
+    var next = s.file!, name = ""
+    for _ in 0..<4 {
+        guard metaServer(next) else { throw Problem(text: "That DM pointed somewhere other than Instagram, so it was not opened.") }
+        var real = next
+        if let t = vars["REEL_TEST_FILES"] { real = URL(string: t + next.path)! }
+        try? fm.removeItem(at: tmp)
+        guard let a = ask(real, saveTo: tmp, wait: 120) else { throw Problem(text: "Could not download the reel from Instagram. Check the internet connection and try again.") }
+        if (300..<400).contains(a.statusCode), let to = a.value(forHTTPHeaderField: "Location"), let u = URL(string: to, relativeTo: next)?.absoluteURL { next = u; continue }
+        let kind = a.mimeType ?? ""
+        if a.statusCode == 200, kind.hasPrefix("video/") { name = kind == "video/quicktime" ? "slide-01.mov" : "slide-01.mp4" }
+        if a.statusCode == 200, kind.hasPrefix("image/") { name = "slide-01.jpg" }
+        break
+    }
+    guard !name.isEmpty else { throw Problem(text: "Instagram did not hand over the video from that DM. On the phone: Share > Copy link instead.") }
+    let to = folder.appendingPathComponent(name)
+    if name.hasSuffix(".jpg") {
+        guard let img = picture(tmp, 1500) else { throw Problem(text: "That picture could not be opened.") }
+        try saveJPEG(img, to)
+    } else { try fm.moveItem(at: tmp, to: to) }
+    writeJSON(["file": name], saved)
+    return try done(name)
+}
+
+enum Pick { case link(Link, String), sent(Sent, String) }
+
+/// Whichever reel they mean when they give no link: the newest one copied or sent since the last look, or else the last one again.
+func newest(next: Bool) throws -> Pick {
     if vars["CODEX_SANDBOX"] != nil {  // it would look empty, and "nothing copied" would be untrue
         throw Problem(text: "Codex's sandbox hides the clipboard from this command. Run the same command again outside the sandbox, asking for approval.")
     }
-    guard let link = copiedLink() else { throw Problem(text: "NO REEL COPIED. " + howToSend()) }
-    let board = NSPasteboard.general, now = Date().timeIntervalSince1970
+    let now = Date().timeIntervalSince1970, box = savedMailbox()
+    var list: [String: Any]?, waiting: [Sent] = []
+    let mail = DispatchGroup()
+    if let b = box { DispatchQueue.global().async(group: mail) { list = askJSON(b.at("inbox"), key: b.read) } }
+    let link = copiedLink(), board = NSPasteboard.general
     let phone = board.types?.contains(NSPasteboard.PasteboardType("com.apple.is-remote-clipboard")) == true
     let count = vars["REEL_CLIPBOARD_COUNT"].flatMap { Int($0) } ?? board.changeCount
-    _ = try workFolder(link.key)  // settles which cache folder is usable
-    let memo = cache.appendingPathComponent("copied.json"), old = readJSON(memo)
-    if old?["link"] as? String == link.id, old?["count"] as? Int == count, let t = old?["when"] as? Double {
-        return (link, "NOT A NEW COPY: this same link was already looked at \(ago(t)). If the user expects a different reel, it has not arrived. " + howToSend())
+    mail.wait()
+    _ = try workFolder("settle")  // settles which cache folder is usable
+    let memoC = cache.appendingPathComponent("copied.json"), memoS = cache.appendingPathComponent("sent.json")
+    let oldC = readJSON(memoC), oldS = readJSON(memoS), whenC = oldC?["when"] as? Double ?? 0, whenS = oldS?["when"] as? Double ?? 0
+    waiting = (list?["items"] as? [[String: Any]] ?? []).compactMap { Sent($0) }.sorted { $0.when > $1.when }
+    waiting.removeAll { $0.id == (oldS?["item"] as? [String: Any])?["id"] as? String }
+    let down = box != nil && list == nil ? "\nThe mailbox could not be reached, so a reel sent with Share to or a DM may be missing." : ""
+
+    func take(_ s: Sent) -> Pick {
+        writeJSON(["item": s.raw, "when": now], memoS)
+        let left = waiting.count - 1
+        if let b = box { _ = ask(b.at("done"), "POST", key: b.read, body: ["ids": [s.id]], wait: 3) }
+        return .sent(s, "Sent from the user's phone with \(s.how), \(ago(s.when))." + more(left))
     }
-    writeJSON(["link": link.id, "count": count, "when": now], memo)
-    return (link, "Newly copied" + (phone ? " on the user's phone." : "."))
+    func more(_ n: Int) -> String {
+        n < 1 ? "" : "\n\(n) more sent and not looked at yet. Only if the user meant several, or this is the wrong one: \"\(me)\" look --next"
+    }
+    if next {
+        guard let s = waiting.first else { throw Problem(text: "Nothing else has been sent." + down) }
+        return take(s)
+    }
+    let isNew = link != nil && !(oldC?["link"] as? String == link!.id && oldC?["count"] as? Int == count)
+    let arrived = waiting.first.map { $0.when > max(whenC, whenS) } ?? false
+    // A copy carries no time. One from the phone is at most two minutes old, so only something sent within two minutes can be newer.
+    if arrived, !isNew || now - waiting[0].when < 120 { return take(waiting[0]) }
+    if isNew, let l = link {
+        writeJSON(["link": l.id, "count": count, "when": now], memoC)
+        return .link(l, "Newly copied" + (phone ? " on the user's phone." : ".") + more(waiting.count) + down)
+    }
+    let again = "this same reel was already looked at"
+    if whenS > whenC, now - whenS < 86400, let d = oldS?["item"] as? [String: Any], let s = Sent(d) {
+        return .sent(s, "NOT A NEW COPY: \(again) \(ago(whenS)). If the user expects a different reel, it has not arrived. " + howToSend() + more(waiting.count) + down)
+    }
+    guard let l = link else { throw Problem(text: "NO REEL COPIED. " + howToSend() + more(waiting.count) + down) }
+    return .link(l, "NOT A NEW COPY: this same link was already looked at \(ago(whenC)). If the user expects a different reel, it has not arrived. " + howToSend() + more(waiting.count) + down)
+}
+
+/// The phone's button: an Apple Shortcut that sends one link to this person's mailbox. It holds the send key, so it is theirs alone.
+func makeButton(_ box: Mailbox) throws {
+    let obj = "\u{fffc}", links = "6F0C1B52-6C1B-4B7E-9C59-0B7A5E1C2A01", answer = "6F0C1B52-6C1B-4B7E-9C59-0B7A5E1C2A02", group = "6F0C1B52-6C1B-4B7E-9C59-0B7A5E1C2A03"
+    func text(_ t: String, _ v: [String: Any]? = nil) -> [String: Any] {
+        ["Value": ["string": t, "attachmentsByRange": v.map { ["{\((t as NSString).range(of: obj).location), 1}": $0] } ?? [:]], "WFSerializationType": "WFTextTokenString"]
+    }
+    func out(_ id: String, _ name: String) -> [String: Any] { ["OutputUUID": id, "Type": "ActionOutput", "OutputName": name] }
+    func attach(_ v: [String: Any]) -> [String: Any] { ["Value": v, "WFSerializationType": "WFTextTokenAttachment"] }
+    func table(_ k: String, _ v: [String: Any]) -> [String: Any] {
+        ["Value": ["WFDictionaryFieldValueItems": [["WFItemType": 0, "WFKey": text(k), "WFValue": v]]], "WFSerializationType": "WFDictionaryFieldValue"]
+    }
+    func act(_ name: String, _ p: [String: Any]) -> [String: Any] { ["WFWorkflowActionIdentifier": "is.workflow.actions." + name, "WFWorkflowActionParameters": p] }
+    let flow: [String: Any] = [
+        "WFWorkflowClientVersion": "2700.0.4", "WFWorkflowMinimumClientVersion": 900, "WFWorkflowMinimumClientVersionString": "900",
+        "WFWorkflowIcon": ["WFWorkflowIconStartColor": 4274264319, "WFWorkflowIconGlyphNumber": 59771], "WFWorkflowTypes": ["ActionExtension"],
+        "WFWorkflowInputContentItemClasses": ["WFURLContentItem", "WFStringContentItem", "WFRichTextContentItem", "WFSafariWebPageContentItem"],
+        "WFWorkflowOutputContentItemClasses": [String](), "WFWorkflowHasShortcutInputVariables": true, "WFWorkflowImportQuestions": [String](), "WFQuickActionSurfaces": [String](),
+        "WFWorkflowNoInputBehavior": ["Name": "WFWorkflowNoInputBehaviorGetClipboard", "Parameters": [String: Any]()] as [String: Any],
+        "WFWorkflowActions": [
+            act("comment", ["WFCommentActionText": "Sends the reel's link to your own mailbox at \(box.url.host ?? ""), where your computer picks it up. It can add a reel. It cannot read anything."]),
+            act("text.match", ["UUID": links, "text": text(obj, ["Type": "ExtensionInput"]), "WFMatchTextPattern": #"https?://\S+"#, "WFMatchTextCaseSensitive": false]),
+            act("downloadurl", ["UUID": answer, "WFURL": text(box.at("send").absoluteString), "WFHTTPMethod": "POST", "ShowHeaders": true, "WFHTTPHeaders": table("Authorization", text("Bearer " + box.send)),
+                                "WFHTTPBodyType": "JSON", "WFJSONValues": table("link", text(obj, out(links, "Matches")))]),
+            act("conditional", ["GroupingIdentifier": group, "WFControlFlowMode": 0, "WFCondition": 99, "WFConditionalActionString": "Sent", "WFInput": ["Type": "Variable", "Variable": attach(out(answer, "Contents of URL"))]]),
+            act("vibrate", [:]),  // a buzz says "sent", with nothing to tap away
+            act("conditional", ["GroupingIdentifier": group, "WFControlFlowMode": 1]),
+            act("alert", ["WFAlertActionTitle": "Not sent", "WFAlertActionMessage": text(obj, out(answer, "Contents of URL")), "WFAlertActionCancelButtonShown": false]),
+            act("conditional", ["GroupingIdentifier": group, "WFControlFlowMode": 2]),
+        ]]
+    let raw = own.appendingPathComponent("unsigned.shortcut")
+    defer { try? fm.removeItem(at: raw) }
+    try PropertyListSerialization.data(fromPropertyList: flow, format: .binary, options: 0).write(to: raw)
+    try fm.setAttributes([.posixPermissions: 0o600], ofItemAtPath: raw.path)
+    try? fm.removeItem(at: button)
+    let r = run("/usr/bin/shortcuts", ["sign", "--mode", "anyone", "--input", raw.path, "--output", button.path], timeout: 60)
+    guard r?.code == 0, fm.fileExists(atPath: button.path) else { throw Problem(text: "Apple's Shortcuts could not sign the phone button. Check the internet connection and try again.") }
+    try fm.setAttributes([.posixPermissions: 0o600], ofItemAtPath: button.path)
+}
+
+func connect(_ given: String?) throws {
+    let old = savedMailbox(), to = given ?? old?.url.absoluteString ?? mailboxHome
+    if to.isEmpty { throw Problem(text: "There is no hosted mailbox yet, so Share to and Murph are not available. Copy link works without one.") }
+    guard let url = mailboxURL(to) else { throw Problem(text: "A mailbox address has to start with https://") }
+    var b = Mailbox(url: url, read: "")
+    if let o = old, o.url == url { b.read = o.read } else {
+        var g = SystemRandomNumberGenerator()
+        b.read = "r_" + hex((0..<32).map { _ in UInt8.random(in: 0...255, using: &g) })
+    }
+    guard let a = askJSON(b.at("pair"), "POST", key: b.read) else { throw Problem(text: "The mailbox at \(url.host ?? "?") did not answer. Try again in a minute.") }
+    try fm.createDirectory(at: own, withIntermediateDirectories: true)
+    fm.createFile(atPath: mailboxFile.path, contents: try JSONSerialization.data(withJSONObject: ["url": to, "read": b.read]), attributes: [.posixPermissions: 0o600])
+    print("Connected to \(url.host ?? "?"). This Mac asks it for reels only when an agent looks for one.\n")
+    if let c = found(#"^(MURPH-[A-Z2-9]{8})$"#, a["code"] as? String ?? ""), let h = found(#"^([\w.]{1,30})$"#, a["handle"] as? String ?? "") {
+        print("DM MURPH: on the phone, open https://ig.me/m/\(h) and send this once, within 15 minutes:  \(c)\nAfter that, send any reel to @\(h) the way you send one to anybody.\n")
+    } else { print("DM MURPH: not available from this mailbox yet.\n") }
+    try makeButton(b)
+    print("SHARE TO: open this file on the Mac and click Add Shortcut. It reaches the iPhone by itself if Shortcuts uses iCloud on both:\n  \(button.path)\nThen in Instagram: Share > Share to... > Send to Murph. The first time, the iPhone asks to allow it. It works for this person only, so do not pass the file on.")
+}
+
+func disconnect() {
+    guard let b = savedMailbox() else { print("Nothing was connected."); return }
+    let gone = ask(b.at("forget"), "POST", key: b.read)?.statusCode == 200
+    for f in [mailboxFile, button, cache.appendingPathComponent("sent.json")] { try? fm.removeItem(at: f) }
+    print("Disconnected." + (gone ? " The mailbox deleted everything it had." : " The mailbox could not be reached; it deletes reels by itself within a day.") + " The Send to Murph shortcut on the phone can be deleted too.")
 }
 
 // MARK: fetching
@@ -520,7 +736,7 @@ func slideSheets(_ folder: URL, _ slides: [[String: Any]]) throws -> String {
 struct Found { var video: URL?; var folder: URL; var meta: [String: Any] = [:]; var slide = 1; var why = ""; var id: String; var note = "" }
 
 /// What to look at: a pasted link, a file, or (with nothing given) whatever reel was copied.
-func resolve(_ ref: String?, slide: Int?, all: Bool = false) throws -> Found {
+func resolve(_ ref: String?, slide: Int?, all: Bool = false, next: Bool = false) throws -> Found {
     var link: Link, note = ""
     if let ref = ref, !ref.lowercased().hasPrefix("http") {
         let f = URL(fileURLWithPath: (ref as NSString).expandingTildeInPath)
@@ -530,7 +746,14 @@ func resolve(_ ref: String?, slide: Int?, all: Bool = false) throws -> Found {
         let when = (size[.modificationDate] as? Date)?.timeIntervalSince1970 ?? 0
         return Found(video: f, folder: try workFolder("file:\(f.path):\(n):\(when)"), id: f.path)
     }
-    if let ref = ref { link = try parseLink(ref) } else { (link, note) = try copied() }
+    if let ref = ref { link = try parseLink(ref) } else {
+        switch try newest(next: next) {
+        case .link(let l, let n): (link, note) = (l, n)
+        case .sent(let s, let n):
+            guard let l = s.link else { var r = try fetchSent(s); r.note = n; return r }
+            (link, note) = (l, n)
+        }
+    }
     let folder = try workFolder(link.key), want = slide ?? link.slide ?? 1
     let meta = try fetch(link, folder, all ? nil : want)
     var r = Found(folder: folder, meta: meta, slide: want, why: slide != nil ? "asked" : link.slide != nil ? "link" : "guess", id: link.id, note: note)
@@ -544,8 +767,8 @@ func resolve(_ ref: String?, slide: Int?, all: Bool = false) throws -> Found {
     return r
 }
 
-func look(_ ref: String?, slide: Int?, all: Bool) throws {
-    let r = try resolve(ref, slide: slide, all: all), count = r.meta["count"] as? Int ?? 1
+func look(_ ref: String?, slide: Int?, all: Bool, next: Bool = false) throws {
+    let r = try resolve(ref, slide: slide, all: all, next: next), count = r.meta["count"] as? Int ?? 1
     if all, count > 1 {
         let slides = r.meta["slides"] as? [[String: Any]] ?? []
         print("All \(slides.count) slides, each stamped with its number:\n" + (try slideSheets(r.folder, slides)))
@@ -595,6 +818,12 @@ func zoom(_ ref: String, _ from: Double, _ to: Double, frames: Int, slide: Int?)
     print("\(f.path)\n" + String(format: "  %d frames, %.2fs to %.2fs, one every %.3fs, left to right then down", n, s, e, step))
 }
 
+/// A full disk makes downloading or unpacking fail for no visible reason, so name it.
+func needsSpace(_ otherwise: String) -> String {
+    let left = vars["REEL_FREE_MB"].flatMap(Int.init) ?? ((try? fm.attributesOfFileSystem(forPath: own.path))?[.systemFreeSize] as? NSNumber).map { $0.intValue / 1_000_000 } ?? .max
+    return left < 400 ? "This Mac is almost out of disk space (\(left) MB left). Free up about 500 MB, then try again." : otherwise
+}
+
 /// Fetches yt-dlp's official Mac build into our own folder, checked against the checksum its makers publish.
 func setup() throws {
     let base = vars["REEL_YTDLP_URL"] ?? "https://github.com/yt-dlp/yt-dlp/releases/latest/download", name = "yt-dlp_macos.zip"
@@ -604,14 +833,14 @@ func setup() throws {
     print("Getting yt-dlp (about 55 MB)...")
     for (from, to) in [("SHA2-256SUMS", sums), (name, zip)] {
         let r = run("/usr/bin/curl", ["-fsSL", "--proto", "=https,file", "--max-time", "280", "-o", to.path, base + "/" + from], timeout: 300)
-        if r?.code != 0 { throw Problem(text: "Could not download yt-dlp. Check the internet connection and try again.", detail: String(quote(r?.err ?? "timed out", 200).dropFirst(4))) }
+        if r?.code != 0 { throw Problem(text: needsSpace("Could not download yt-dlp. Check the internet connection and try again."), detail: String(quote(r?.err ?? "timed out", 200).dropFirst(4))) }
     }
     let want = try String(contentsOf: sums, encoding: .utf8).split(separator: "\n").first { $0.hasSuffix(" " + name) }?.split(separator: " ").first
     guard let want = want, hex(SHA256.hash(data: try Data(contentsOf: zip))) == want.lowercased() else {
         throw Problem(text: "The yt-dlp download did not match its official checksum, so it was thrown away. Nothing was installed.")
     }
     let fresh = tmp.appendingPathComponent("yt-dlp"), home = own.appendingPathComponent("yt-dlp")
-    guard run("/usr/bin/ditto", ["-xk", zip.path, fresh.path], timeout: 120)?.code == 0 else { throw Problem(text: "Could not unpack yt-dlp.") }
+    guard run("/usr/bin/ditto", ["-xk", zip.path, fresh.path], timeout: 120)?.code == 0 else { throw Problem(text: needsSpace("Could not unpack yt-dlp.")) }
     let exe = fresh.appendingPathComponent("yt-dlp_macos").path
     try fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: exe)
     try? fm.removeItem(at: home)
@@ -626,6 +855,9 @@ func check() -> Int32 {
     print(tool.map { "ok   fetching links: \($0)" } ?? "MISSING yt-dlp. Fix: \"\(me)\" setup")
     print(handoffOff() ? "OFF  \(howToSend())" : "ok   Handoff is not switched off on this Mac")
     print(copiedLink() != nil ? "ok   a reel link is copied right now" : "-    no reel link copied right now")
+    if let b = savedMailbox() {
+        print(askJSON(b.at("inbox"), key: b.read) != nil ? "ok   Share to and Murph: connected to \(b.url.host ?? "?")" : "OFF  the mailbox at \(b.url.host ?? "?") does not answer")
+    }
     return tool == nil ? 1 : 0
 }
 
@@ -639,7 +871,7 @@ func clean(olderThan days: Double = 0) -> Int {
 }
 
 func main() -> Int32 {
-    var args = Array(CommandLine.arguments.dropFirst()), opts: [String: Int] = [:], all = false
+    var args = Array(CommandLine.arguments.dropFirst()), opts: [String: Int] = [:], all = false, next = false
     for name in ["--slide", "--frames"] {
         guard let i = args.firstIndex(of: name) else { continue }
         guard i + 1 < args.count, let n = Int(args[i + 1]), n > 0 else { print("PROBLEM: \(name) needs a number."); return 1 }
@@ -647,20 +879,23 @@ func main() -> Int32 {
         args.removeSubrange(i...(i + 1))
     }
     if let i = args.firstIndex(of: "--all") { all = true; args.remove(at: i) }
+    if let i = args.firstIndex(of: "--next") { next = true; args.remove(at: i) }
     let cmd = args.isEmpty ? "look" : args.removeFirst()
     do {
         switch (cmd, args.count) {
         case ("look", 0...1):
-            try look(args.first, slide: opts["--slide"], all: all)
+            try look(args.first, slide: opts["--slide"], all: all, next: next)
             _ = clean(olderThan: 14)
         case ("zoom", 3) where Double(args[1]) != nil && Double(args[2]) != nil:
             try zoom(args[0], Double(args[1])!, Double(args[2])!, frames: opts["--frames"] ?? 8, slide: opts["--slide"])
         case ("setup", 0): try setup()
         case ("check", 0): return check()
+        case ("connect", 0...1): try connect(args.first)
+        case ("disconnect", 0): disconnect()
         case ("clean", 0): print("Removed \(clean()) saved items.")
         default:
             print("look [LINK or FILE] [--slide N] [--all]   see a reel (default: the one just copied)\nzoom LINK START END [--frames N]          one moment, closer"
-                + "\nsetup                                     get or update yt-dlp\ncheck                                     is everything ready?\nclean                                     delete saved downloads and pictures")
+                + "\nsetup                                     get or update yt-dlp\ncheck                                     is everything ready?\nconnect                                   also take reels sent with Share to or a DM to Murph\ndisconnect                                undo that\nclean                                     delete saved downloads and pictures")
             return cmd == "help" || cmd == "--help" ? 0 : 1
         }
         return 0

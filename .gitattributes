@@ -1,6 +1,7 @@
 brand export-ignore
 docs export-ignore
 tests export-ignore
+mailbox export-ignore
 build.sh export-ignore
 .gitattributes export-ignore
 .gitignore export-ignore

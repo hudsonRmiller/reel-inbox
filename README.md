@@ -8,17 +8,33 @@ See something you like on Instagram, TikTok or YouTube. Tap **Share**, then **Co
 
 It looks at the actual frames (movement, timing, camera), not just the caption, and builds from that.
 
-No account, no bot, no server of ours, no phone app, no Homebrew.
+No account, no bot, no phone app, no Homebrew.
 
 ## Setup
 
 Paste this into Claude Code or Codex:
 
-> Set up the tool from https://github.com/hudsonRmiller/reel-inbox for me. Download https://github.com/hudsonRmiller/reel-inbox/archive/refs/heads/main.tar.gz with curl, unpack it into ~/.reel-inbox/app (drop the top folder), read install.sh and tell me in one line what it does, then run it.
+> Install Murph from sendtomurph.com
+
+Your agent reads that page, then does this:
+
+```
+mkdir -p ~/.reel-inbox/app
+curl -fsSL https://sendtomurph.com/murph.tar.gz | tar -xz -C ~/.reel-inbox/app
+~/.reel-inbox/app/install.sh
+```
 
 **Honest count: 1 paste, 1 or more approvals from your agent, and 1 switch to check.** The switch is **Handoff**, which lets the iPhone and Mac share a clipboard. Mac: System Settings > General > AirDrop & Handoff. iPhone: Settings > General > AirDrop & Handoff. Both need the same Apple ID, Wi-Fi and Bluetooth, and to be near each other. Or skip it and paste links into the chat.
 
-What setup does: links one skill for each agent, and gets [yt-dlp](https://github.com/yt-dlp/yt-dlp) (about 55 MB, from its official GitHub page, checked against its published checksum) into `~/.reel-inbox`. No password, no settings changed, nothing left running. Undo with `install.sh --remove`. Needs macOS 13 or newer.
+What setup does: links one skill for each agent, and gets [yt-dlp](https://github.com/yt-dlp/yt-dlp) (about 55 MB, from its official GitHub page, checked against its published checksum) into `~/.reel-inbox`. No password, no settings changed, nothing left running. The site counts downloads per day and keeps nothing about who; your Mac does not report back. Undo with `install.sh --remove`. Needs macOS 13 or newer.
+
+## Another way to send: Share to
+
+In Instagram: Share > Share to... > Send to Murph. It works away from the Mac and does not expire after two minutes. **It has not been tried on a real iPhone yet.**
+
+To set it up, tell your agent "connect Share to". It makes a shortcut file; open it on the Mac and click Add Shortcut. It reaches the iPhone by itself if Shortcuts uses iCloud on both. "Disconnect Share to" undoes it.
+
+Copying a link stays off our server. This route uses a small [mailbox](mailbox/) on Cloudflare. It keeps the link, encrypted, until your Mac picks it up, and for a day at most. Sending reels to Murph as an Instagram DM is built but not switched on.
 
 ## Good to know
 

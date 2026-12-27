@@ -10,6 +10,7 @@ own="$HOME/.reel-inbox"
 reel="$here/skills/reel-inbox/scripts/reel"
 
 if [ "$1" = "--remove" ]; then
+  if [ -f "$own/mailbox.json" ]; then "$reel" disconnect || true; fi
   for d in "$HOME/.claude/skills" "$HOME/.agents/skills"; do
     if [ -L "$d/reel-inbox" ]; then rm "$d/reel-inbox"; echo "Removed: $d/reel-inbox"; fi
   done
