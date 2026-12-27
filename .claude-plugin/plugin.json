@@ -1,0 +1,6 @@
+{
+  "name": "reel-inbox",
+  "version": "0.2.0",
+  "description": "Copy a reel, then tell your agent what you want. It sees the actual frames, not just the caption.",
+  "author": { "name": "Hudson Miller" }
+}

@@ -1,0 +1,7 @@
+{
+  "name": "reel-inbox",
+  "owner": { "name": "Hudson Miller" },
+  "plugins": [
+    { "name": "reel-inbox", "source": "./", "description": "Copy a reel, then tell your agent what you want." }
+  ]
+}
