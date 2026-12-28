@@ -34,7 +34,9 @@ if (secret) {
   assert.equal((await dm("111", { text: REEL }, "wrong")).status, 401); ok("wrong signature refused");
   await dm("111", { text: "STOP" }); assert.deepEqual(await inbox(a), []); ok("STOP empties the box");
 } else {
-  assert.deepEqual((await call("POST /pair", a.read)).json, {}); assert.ok([401, 503].includes((await dm("111", { text: REEL }, "guess")).status)); ok("fake Instagram message refused");
+  const { code } = (await call("POST /pair", a.read)).json;  // only when Murph is on
+  assert.match(code || "MURPH-AAAAAAAA", /^MURPH-[A-Z2-9]{8}$/); ok(code ? "Murph is on and gives codes" : "Murph is off");
+  assert.ok([401, 503].includes((await dm("111", { text: REEL }, "guess")).status)); ok("fake Instagram message refused");
 }
 let n = 0; for (let i = 0; i < 125 && (r = await call("POST /send", b.send, "x", { "x-forwarded-for": "10.0.0." + i, "x-real-ip": "10.0.0." + i })).status !== 429; i++) n++;
 console.log(r.status === 429 ? "ok  floods are slowed, faked addresses do not help" : `NOT SLOWED after ${n}`);

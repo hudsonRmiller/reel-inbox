@@ -2,6 +2,7 @@
 # Sets this up for Claude Code and Codex on this Mac. Run it again any time to repair or update.
 #   1. links the skill into ~/.claude/skills and ~/.agents/skills (where those agents look)
 #   2. gets yt-dlp, the free tool that fetches videos from links, into ~/.reel-inbox (about 55 MB, checksum checked)
+#   3. gets a one-time code to DM to Murph on Instagram, which links that Instagram to this Mac
 # No admin password, no accounts, no settings changed, nothing running in the background.
 # Undo everything: install.sh --remove
 set -e
@@ -36,6 +37,8 @@ link "$HOME/.claude/skills"   # Claude Code
 link "$HOME/.agents/skills"   # Codex
 "$reel" setup
 echo
-"$reel" check
-echo
-echo 'Done. Copy a reel (Share > Copy link), then tell your agent what you want, like "make my jump feel like this reel".'
+if [ -f "$own/mailbox.json" ]; then
+  echo 'Murph is up to date. DM a reel to Murph, then tell your agent what you want. To connect a different Instagram, tell your agent "connect Murph".'
+else
+  "$reel" connect || echo 'Murph is installed but not connected yet. To finish, tell your agent "connect Murph".'
+fi

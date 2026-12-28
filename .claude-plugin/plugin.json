@@ -1,7 +1,7 @@
 {
   "name": "reel-inbox",
-  "version": "0.2.0",
-  "description": "Copy a reel, then tell your agent what you want. It sees the actual frames, not just the caption.",
+  "version": "0.3.0",
+  "description": "DM a reel to Murph, then tell your agent what you want. It sees the actual frames, not just the caption.",
   "author": { "name": "Send to Murph" },
   "license": "MIT"
 }

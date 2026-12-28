@@ -141,24 +141,13 @@ func copiedLink() -> Link? {
     return try? parseLink(text)
 }
 
-func handoffOff() -> Bool {
-    if let h = vars["REEL_HANDOFF"] { return h == "off" }
-    let v = CFPreferencesCopyValue("ActivityReceivingAllowed" as CFString, "com.apple.coreservices.useractivityd" as CFString,
-                                   kCFPreferencesCurrentUser, kCFPreferencesCurrentHost)
-    return (v as? NSNumber)?.boolValue == false
-}
-
 func howToSend() -> String {
-    if savedMailbox() != nil { return "On the phone: Share > Share to... > Send to Murph, or DM the reel to Murph if that is connected, or Share > Copy link. Or paste the link into this chat." }
-    return handoffOff()
-        ? "Handoff is turned off on this Mac, so links copied on an iPhone cannot get here. Turn it on once: System Settings > General > "
-            + "AirDrop & Handoff > Allow Handoff between this Mac and your iCloud devices. Check the same switch on the iPhone "
-            + "(Settings > General > AirDrop & Handoff). Then copy the link again. Or just paste the link into this chat."
-        : "On the phone: open the reel, tap Share, then Copy link, and ask again within two minutes. If that does not reach this Mac, "
-            + "paste the link into this chat."
+    guard savedMailbox() != nil else { return "Murph is not connected on this Mac yet. Run \"\(me)\" connect and give the user the code it prints. Or they can paste the link into this chat." }
+    let murph = (readJSON(mailboxFile)?["murph"] as? String).flatMap { found(#"^([\w.]{1,30})$"#, $0) }.map { "@" + $0 } ?? "Murph"
+    return "On Instagram: Share > \(murph), and a heart on it means it arrived. If they never sent Murph their code, run \"\(me)\" connect for a new one. Or they can paste the link into this chat."
 }
 
-// MARK: mailbox (optional: reels sent with "Share to" or a DM to Murph)
+// MARK: mailbox (reels sent with a DM to Murph, or with "Share to")
 
 let mailboxHome = vars["REEL_MAILBOX"] ?? "https://sendtomurph.com"  // our hosted mailbox
 
@@ -279,7 +268,7 @@ enum Pick { case link(Link, String), sent(Sent, String) }
 /// Whichever reel they mean when they give no link: the newest one copied or sent since the last look, or else the last one again.
 func newest(next: Bool) throws -> Pick {
     if vars["CODEX_SANDBOX"] != nil {  // it would look empty, and "nothing copied" would be untrue
-        throw Problem(text: "Codex's sandbox hides the clipboard from this command. Run the same command again outside the sandbox, asking for approval.")
+        throw Problem(text: "Codex's sandbox blocks this command. Run the same command again outside the sandbox, asking for approval.")
     }
     let now = Date().timeIntervalSince1970, box = savedMailbox()
     var list: [String: Any]?, waiting: [Sent] = []
@@ -311,18 +300,22 @@ func newest(next: Bool) throws -> Pick {
     }
     let isNew = link != nil && !(oldC?["link"] as? String == link!.id && oldC?["count"] as? Int == count)
     let arrived = waiting.first.map { $0.when > max(whenC, whenS) } ?? false
-    // A copy carries no time. One from the phone is at most two minutes old, so only something sent within two minutes can be newer.
-    if arrived, !isNew || now - waiting[0].when < 120 { return take(waiting[0]) }
+    // What they sent to Murph always comes first. A link that happens to be copied is only named, and does not jump in later.
+    if arrived {
+        guard isNew, let l = link, case .sent(let s, let why) = take(waiting[0]) else { return take(waiting[0]) }
+        writeJSON(["link": l.id, "count": count, "when": whenC], memoC)
+        return .sent(s, why + "\nA reel link is copied on this Mac too. Only if the user meant that one: \"\(me)\" look \"\(l.id)\"")
+    }
     if isNew, let l = link {
         writeJSON(["link": l.id, "count": count, "when": now], memoC)
-        return .link(l, "Newly copied" + (phone ? " on the user's phone." : ".") + more(waiting.count) + down)
+        return .link(l, "Newly copied" + (phone ? " on the user's phone." : ".") + (box == nil ? "" : " It was not sent to Murph: if the user says they DMed one, it has not arrived.") + more(waiting.count) + down)
     }
     let again = "this same reel was already looked at"
     if whenS > whenC, now - whenS < 86400, let d = oldS?["item"] as? [String: Any], let s = Sent(d) {
-        return .sent(s, "NOT A NEW COPY: \(again) \(ago(whenS)). If the user expects a different reel, it has not arrived. " + howToSend() + more(waiting.count) + down)
+        return .sent(s, "NOT A NEW REEL: \(again) \(ago(whenS)). If the user expects a different reel, it has not arrived. " + howToSend() + more(waiting.count) + down)
     }
-    guard let l = link else { throw Problem(text: "NO REEL COPIED. " + howToSend() + more(waiting.count) + down) }
-    return .link(l, "NOT A NEW COPY: this same link was already looked at \(ago(whenC)). If the user expects a different reel, it has not arrived. " + howToSend() + more(waiting.count) + down)
+    guard let l = link else { throw Problem(text: "NO REEL YET. " + howToSend() + more(waiting.count) + down) }
+    return .link(l, "NOT A NEW REEL: this same link was already looked at \(ago(whenC)). If the user expects a different reel, it has not arrived. " + howToSend() + more(waiting.count) + down)
 }
 
 /// The phone's button: an Apple Shortcut that sends one link to this person's mailbox. It holds the send key, so it is theirs alone.
@@ -364,9 +357,10 @@ func makeButton(_ box: Mailbox) throws {
     try fm.setAttributes([.posixPermissions: 0o600], ofItemAtPath: button.path)
 }
 
-func connect(_ given: String?) throws {
+/// Gives this Mac its box in the mailbox, or finds the one it has. The answer carries the code to DM, if the mailbox has a Murph.
+func join(_ given: String?) throws -> (Mailbox, code: String?, murph: String?, minutes: Int) {
     let old = savedMailbox(), to = given ?? old?.url.absoluteString ?? mailboxHome
-    if to.isEmpty { throw Problem(text: "There is no hosted mailbox yet, so Share to and Murph are not available. Copy link works without one.") }
+    if to.isEmpty { throw Problem(text: "There is no hosted mailbox yet, so Murph is not available. Pasting a link into the chat works without one.") }
     guard let url = mailboxURL(to) else { throw Problem(text: "A mailbox address has to start with https://") }
     var b = Mailbox(url: url, read: "")
     if let o = old, o.url == url { b.read = o.read } else {
@@ -374,21 +368,35 @@ func connect(_ given: String?) throws {
         b.read = "r_" + hex((0..<32).map { _ in UInt8.random(in: 0...255, using: &g) })
     }
     guard let a = askJSON(b.at("pair"), "POST", key: b.read) else { throw Problem(text: "The mailbox at \(url.host ?? "?") did not answer. Try again in a minute.") }
+    let code = found(#"^(MURPH-[A-Z2-9]{8})$"#, a["code"] as? String ?? ""), murph = found(#"^([\w.]{1,30})$"#, a["handle"] as? String ?? "")
     try fm.createDirectory(at: own, withIntermediateDirectories: true)
-    fm.createFile(atPath: mailboxFile.path, contents: try JSONSerialization.data(withJSONObject: ["url": to, "read": b.read]), attributes: [.posixPermissions: 0o600])
-    print("Connected to \(url.host ?? "?"). This Mac asks it for reels only when an agent looks for one.\n")
-    if let c = found(#"^(MURPH-[A-Z2-9]{8})$"#, a["code"] as? String ?? ""), let h = found(#"^([\w.]{1,30})$"#, a["handle"] as? String ?? "") {
-        print("DM MURPH: on the phone, open https://ig.me/m/\(h) and send this once, within 15 minutes:  \(c)\nAfter that, send any reel to @\(h) the way you send one to anybody.\n")
-    } else { print("DM MURPH: not available from this mailbox yet.\n") }
-    try makeButton(b)
+    fm.createFile(atPath: mailboxFile.path, contents: try JSONSerialization.data(withJSONObject: ["url": to, "read": b.read, "murph": murph ?? ""]), attributes: [.posixPermissions: 0o600])
+    return (b, code, murph, a["minutes"] as? Int ?? 15)
+}
+
+func connect(_ given: String?) throws {
+    let (_, code, murph, minutes) = try join(given)
+    guard let c = code, let h = murph else { throw Problem(text: "This mailbox has no Murph to DM yet.") }
+    let copied = vars["REEL_CLIPBOARD"] == nil && { NSPasteboard.general.clearContents(); return NSPasteboard.general.setString(c, forType: .string) }()
+    print("""
+    ONE STEP LEFT, AND ONLY THE USER CAN DO IT. Tell them this, with the code and link exactly as they are here:
+
+      DM this code to @\(h) on Instagram, just once, within \(minutes) minutes:  \(c)
+      This opens the chat, on a phone or a Mac: https://ig.me/m/\(h)\(copied ? "\n  The code is already copied on this Mac, so it can be pasted." : "")
+      Murph answers "Connected". From then on, see a reel, tap Share, pick Murph, and tell your agent what you want.
+    """)
+}
+
+func share() throws {
+    try makeButton(try join(nil).0)
     print("SHARE TO: open this file on the Mac and click Add Shortcut. It reaches the iPhone by itself if Shortcuts uses iCloud on both:\n  \(button.path)\nThen in Instagram: Share > Share to... > Send to Murph. The first time, the iPhone asks to allow it. It works for this person only, so do not pass the file on.")
 }
 
 func disconnect() {
     guard let b = savedMailbox() else { print("Nothing was connected."); return }
-    let gone = ask(b.at("forget"), "POST", key: b.read)?.statusCode == 200
+    let had = fm.fileExists(atPath: button.path), gone = ask(b.at("forget"), "POST", key: b.read)?.statusCode == 200
     for f in [mailboxFile, button, cache.appendingPathComponent("sent.json")] { try? fm.removeItem(at: f) }
-    print("Disconnected." + (gone ? " The mailbox deleted everything it had." : " The mailbox could not be reached; it deletes reels by itself within a day.") + " The Send to Murph shortcut on the phone can be deleted too.")
+    print("Disconnected." + (gone ? " The mailbox deleted everything it had." : " The mailbox could not be reached; it deletes reels by itself within a day.") + (had ? " The Send to Murph shortcut on the phone can be deleted too." : ""))
 }
 
 // MARK: fetching
@@ -853,11 +861,9 @@ func setup() throws {
 func check() -> Int32 {
     let tool = try? fetcher()
     print(tool.map { "ok   fetching links: \($0)" } ?? "MISSING yt-dlp. Fix: \"\(me)\" setup")
-    print(handoffOff() ? "OFF  \(howToSend())" : "ok   Handoff is not switched off on this Mac")
-    print(copiedLink() != nil ? "ok   a reel link is copied right now" : "-    no reel link copied right now")
     if let b = savedMailbox() {
-        print(askJSON(b.at("inbox"), key: b.read) != nil ? "ok   Share to and Murph: connected to \(b.url.host ?? "?")" : "OFF  the mailbox at \(b.url.host ?? "?") does not answer")
-    }
+        print(askJSON(b.at("inbox"), key: b.read) != nil ? "ok   Murph's mailbox: \(b.url.host ?? "?") answers" : "OFF  the mailbox at \(b.url.host ?? "?") does not answer")
+    } else { print("-    Murph is not connected. To do it: \"\(me)\" connect") }
     return tool == nil ? 1 : 0
 }
 
@@ -891,11 +897,12 @@ func main() -> Int32 {
         case ("setup", 0): try setup()
         case ("check", 0): return check()
         case ("connect", 0...1): try connect(args.first)
+        case ("share", 0): try share()
         case ("disconnect", 0): disconnect()
         case ("clean", 0): print("Removed \(clean()) saved items.")
         default:
-            print("look [LINK or FILE] [--slide N] [--all]   see a reel (default: the one just copied)\nzoom LINK START END [--frames N]          one moment, closer"
-                + "\nsetup                                     get or update yt-dlp\ncheck                                     is everything ready?\nconnect                                   also take reels sent with Share to or a DM to Murph\ndisconnect                                undo that\nclean                                     delete saved downloads and pictures")
+            print("look [LINK or FILE] [--slide N] [--all]   see a reel (default: the one just sent)\nzoom LINK START END [--frames N]          one moment, closer"
+                + "\nsetup                                     get or update yt-dlp\ncheck                                     is everything ready?\nconnect                                   get a code to DM to Murph, then DM reels to it\nshare                                     make a Share to button for the iPhone\ndisconnect                                undo both\nclean                                     delete saved downloads and pictures")
             return cmd == "help" || cmd == "--help" ? 0 : 1
         }
         return 0

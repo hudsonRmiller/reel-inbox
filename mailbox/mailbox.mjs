@@ -7,7 +7,7 @@
 // It never opens a link, never fetches a video, and never logs what anyone sent.
 import { createCipheriv, createDecipheriv, createHash, createHmac, createPrivateKey, createPublicKey, diffieHellman, generateKeyPairSync, randomBytes, randomInt, timingSafeEqual } from "node:crypto";
 
-const DAY = 86400, KEEP = 20, CODE_MINUTES = 15, LETTERS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+const DAY = 86400, KEEP = 20, CODE_MINUTES = 60, LETTERS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 const sha = (s) => createHash("sha256").update(s).digest("hex");
 const same = (a, b) => timingSafeEqual(createHash("sha256").update(a).digest(), createHash("sha256").update(b).digest());
 const say = (status, body) => new Response(typeof body === "string" ? body : JSON.stringify(body), {
@@ -72,7 +72,7 @@ export function kinds(m) {
 
 export function mailbox({ store, env = {}, fetch: go = fetch, now = Date.now }) {
   const one = async (...cmd) => (await store([cmd]))[0];
-  const handle = (env.MURPH_HANDLE || "").replace(/[^\w.]/g, "");
+  const handle = (env.MURPH_HANDLE || "").replace(/[^\w.]/g, ""), murph = String(env.MURPH_ID || "");
 
   // Each key is made from the one before (read key, send key, box), so the phone's key can add but not read. We store neither.
   const open = (req, kind) => {
@@ -140,11 +140,11 @@ export function mailbox({ store, env = {}, fetch: go = fetch, now = Date.now }) 
         const before = await one("GET", "murph:" + next);
         if (before && before !== who) await one("DEL", "who:" + before);
         await store([["SET", "who:" + who, next], ["SET", "murph:" + next, who]]);
-        return await reply("Connected. Send me a reel, then tell your agent what you want. Send STOP any time to disconnect.");
+        return await reply("Connected. Send me any reel, then tell your agent what you want. A heart means I've got it. Send STOP any time to disconnect.");
       }
       if (/^\s*(stop|disconnect)\s*$/i.test(text)) { if (box) await forget(box); return await reply("Disconnected. I have deleted everything I had for you."); }
       if (!box) {
-        if (await one("SET", "hi:" + who, "1", "NX", "EX", DAY)) await reply("Hi, I'm Murph. I pass reels to your AI agent. Ask your agent to connect Murph, then send me the code it gives you.");
+        if (await one("SET", "hi:" + who, "1", "NX", "EX", DAY)) await reply("Hi, I'm Murph, a bot that gets reels to your AI agent.\n\nNew here? On your Mac, tell Claude Code or Codex: Install Murph from sendtomurph.com\n\nAlready have me? Tell your agent: Connect Murph. Then send me the code it gives you, and that reel again.");
         return;
       }
       const got = [];
@@ -168,7 +168,10 @@ export function mailbox({ store, env = {}, fetch: go = fetch, now = Date.now }) 
     const raw = Buffer.from(await req.arrayBuffer());
     if (!same(req.headers.get("x-hub-signature-256") || "", "sha256=" + createHmac("sha256", env.INSTAGRAM_APP_SECRET).update(raw).digest("hex"))) { console.error("refused: the signature did not match"); return say(401, "Not from Instagram."); }
     const body = JSON.parse(raw.toString("utf8"));
-    if (body.object === "instagram") for (const e of body.entry || []) for (const ev of e.messaging || []) await message(String(e.id || ""), ev);
+    if (body.object === "instagram") for (const e of body.entry || []) {
+      if (murph && String(e.id) !== murph) { console.error("ignored: a message for an account that is not Murph's"); continue; }  // the Meta app may serve other accounts too
+      for (const ev of e.messaging || []) await message(String(e.id || ""), ev);
+    }
     return say(200, "ok");
   }
 

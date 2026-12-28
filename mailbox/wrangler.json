@@ -7,7 +7,7 @@
   "workers_dev": true,
   "preview_urls": false,
   "observability": { "enabled": false },
-  "vars": { "MURPH_HANDLE": "" },
+  "vars": { "MURPH_HANDLE": "sendtomurph", "MURPH_ID": "17841424352334943" },
   "durable_objects": { "bindings": [{ "name": "BOXES", "class_name": "Boxes" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Boxes"] }]
 }

@@ -1,24 +1,24 @@
 ---
 name: reel-inbox
-description: See a reel, Instagram post, TikTok or YouTube Short the user copied, shared or DMed to Murph. Use whenever they point at one, even in passing, such as "make the jumps feel like this reel", "copy the style of this video", "like the one I just sent" or "check my reel", when they say "like this" with nothing else in the chat that "this" could be, when they paste an Instagram, TikTok or YouTube link they want seen, or when they drag in a video file to be watched. Also use when they want to connect Murph or Share to. Not for images, or for video files that are part of the project's own code.
+description: See a reel, Instagram post, TikTok or YouTube Short the user DMed to Murph, shared or copied. Use whenever they point at one, even in passing, such as "make the jumps feel like this reel", "copy the style of this video", "like the one I just sent" or "check my reel", when they say "like this" with nothing else in the chat that "this" could be, when they paste an Instagram, TikTok or YouTube link they want seen, or when they drag in a video file to be watched. Also use when they want to connect or disconnect Murph. Not for images, or for video files that are part of the project's own code.
 allowed-tools: Bash("${CLAUDE_SKILL_DIR}/scripts/reel" look) Bash("${CLAUDE_SKILL_DIR}/scripts/reel" look *) Bash("${CLAUDE_SKILL_DIR}/scripts/reel" zoom *) Bash("${CLAUDE_SKILL_DIR}/scripts/reel" check) Read(~/Library/Caches/reel-inbox/**)
 ---
 
 # See the reel they mean
 
-The user copied a reel's link, sent it with Share to, or DMed it to Murph, and wants you to use what it LOOKS like.
+The user DMed a reel to Murph on Instagram, and wants you to use what it LOOKS like. (Now and then they paste or copy a link instead.)
 
-## The reel they just copied or sent
+## The reel they just sent
 
 !`"${CLAUDE_SKILL_DIR}/scripts/reel" look`
 
-If the lines above are a report, it has already run: go straight to the pictures. If they show a command instead, run it (the program is `scripts/reel` next to this file, and `look` is all it needs). In Codex, run it outside the sandbox from the start, asking for approval: the sandbox hides the clipboard. The program is not a script, so do not read it.
+If the lines above are a report, it has already run: go straight to the pictures. If they show a command instead, run it (the program is `scripts/reel` next to this file, and `look` is all it needs). In Codex, run it outside the sandbox from the start, asking for approval: the sandbox blocks it. The program is not a script, so do not read it.
 
 - They pasted a link or gave a file: ignore the report above and run `look "LINK OR FILE"`.
-- It says `NO REEL COPIED`, and they clearly meant something else in the chat: carry on with that and do not mention reels. If they did mean a reel, tell them what it says.
-- It says `NOT A NEW COPY`: that is fine when they are still talking about that reel. If they expect a new one, tell them it has not arrived.
+- It says `NO REEL YET`, and they clearly meant something else in the chat: carry on with that and do not mention reels. If they did mean a reel, tell them what it says.
+- It says `NOT A NEW REEL`: that is fine when they are still talking about that reel. If they expect a new one, tell them it has not arrived.
 - It says more were sent: only if they meant several, or this one plainly does not fit, run `look --next` for the next one.
-- They want to connect Murph or Share to: run `connect` (it makes a key for this Mac and a shortcut for their phone), then give them its steps word for word. `disconnect` undoes it.
+- They want to connect Murph, or need a new code: run `connect`, then give them the code and link it prints, word for word. `disconnect` undoes it. If they ask for a Share to button on the iPhone instead of DMs: `share`.
 - It says `PROBLEM:`: tell them in plain words. Run a fix it names only after they say yes. Do not try cookies, logins or other download tools.
 
 ## Then

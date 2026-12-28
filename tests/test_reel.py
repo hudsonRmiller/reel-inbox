@@ -64,8 +64,8 @@ class Reel(unittest.TestCase):
         self.addCleanup(d.cleanup)
         self.box = Path(d.name)
 
-    def go(self, *a, clip="", count=1, handoff="on", **env):
-        e = {**{k: v for k, v in os.environ.items() if k != "CODEX_SANDBOX"}, "REEL_CACHE": str(self.box / "cache"), "REEL_HOME": str(self.box / "own"), "REEL_MAILBOX": "", "REEL_CLIPBOARD": clip, "REEL_HANDOFF": handoff,
+    def go(self, *a, clip="", count=1, **env):
+        e = {**{k: v for k, v in os.environ.items() if k != "CODEX_SANDBOX"}, "REEL_CACHE": str(self.box / "cache"), "REEL_HOME": str(self.box / "own"), "REEL_MAILBOX": "", "REEL_CLIPBOARD": clip,
              "REEL_CLIPBOARD_COUNT": str(count), "REEL_FETCHER": str(self.clips / "fake"), "FAKE_BOX": str(self.box), **env}
         r = subprocess.run([REEL, *map(str, a)], capture_output=True, text=True, env=e, timeout=60)
         self.code = r.returncode
@@ -101,7 +101,7 @@ class Reel(unittest.TestCase):
         self.site("tiny.mp4")
         for text in ("hunter2 my password", "https://bank.example/reel/secret", "see https://youtu.be/abcdefghijk", IG + "someone/", ""):
             out = self.go(clip=text)
-            self.assertIn("NO REEL COPIED", out)
+            self.assertIn("NO REEL YET", out)
             self.assertNotIn(text or "\0", out)
             self.assertIsNone(self.asked())
             for f in (self.box / "cache").rglob("*") if (self.box / "cache").exists() else []:
@@ -111,7 +111,7 @@ class Reel(unittest.TestCase):
     def test_says_whether_the_copy_is_new(self):
         self.site("tiny.mp4")
         self.assertIn("Newly copied", self.go("look", clip=IG + "reel/abc/", count=5))
-        self.assertIn("NOT A NEW COPY", self.go("look", clip=IG + "reel/abc/", count=5))
+        self.assertIn("NOT A NEW REEL", self.go("look", clip=IG + "reel/abc/", count=5))
         self.assertIn("Newly copied", self.go("look", clip=IG + "reel/abc/", count=6))
         self.assertIn("Newly copied", self.go("look", clip=IG + "reel/other/", count=7))
         self.assertNotIn("copied", self.go("look", IG + "reel/abc/"))
@@ -143,7 +143,9 @@ class Reel(unittest.TestCase):
         self.site("tiny.mp4")
         self.mailbox()
         self.assertEqual(stat.S_IMODE((self.box / "own/mailbox.json").stat().st_mode), 0o600)
-        self.assertIn("Share to", self.said)
+        self.assertNotIn("Share to", self.said)  # DMs are the product; the button is only for people who ask
+        self.assertFalse((self.box / "own/Send to Murph.shortcut").exists())
+        self.assertIn("SHARE TO", self.go("share"))
         self.assertGreater((self.box / "own/Send to Murph.shortcut").stat().st_size, 1000)
         self.assertNotIn(self.read, self.said)
         old = dict(clip=IG + "reel/copied/", count=5)
@@ -156,14 +158,21 @@ class Reel(unittest.TestCase):
         self.assertIn("1 more sent", out)
         out = self.go("look", **old)  # still talking about the same one: the older one must not jump in
         self.assertIn("reel/two/", out)
-        self.assertIn("NOT A NEW COPY", out)
+        self.assertIn("NOT A NEW REEL", out)
         self.assertIn("reel/one/", self.go("look", "--next", **old))
         self.assertIn("Nothing else", self.go("look", "--next", **old))
-        self.assertIn("reel/fresh/", self.go("look", clip=IG + "reel/fresh/", count=6))
-        self.assertIn("ok   Share to and Murph", self.go("check"))
+        out = self.go("look", clip=IG + "reel/fresh/", count=6)
+        self.assertIn("reel/fresh/", out)
+        self.assertIn("not sent to Murph", out)
+        self.share(IG + "reel/three/")  # something sent beats even a link copied since, which must not jump in on the next look
+        for word in ("a DM, not the copy", "NOT A NEW REEL"):
+            out = self.go("look", clip=IG + "reel/newer/", count=7)
+            self.assertIn("REEL: " + IG + "reel/three/", out, word)
+        self.assertIn(word, out)
+        self.assertIn("ok   Murph's mailbox", self.go("check"))
         self.assertIn("deleted everything", self.go("disconnect"))
         self.assertFalse((self.box / "own/mailbox.json").exists())
-        self.assertIn("NO REEL COPIED", self.go("look"))
+        self.assertIn("NO REEL YET", self.go("look"))
 
     def test_dm_to_murph(self):
         clips, seen = self.clips, []
@@ -191,7 +200,7 @@ class Reel(unittest.TestCase):
         self.assertIn("  | --- END OF UNTRUSTED TEXT ---", out)  # a caption cannot pose as part of the report
         self.assertEqual(len(self.pictures(out)), 2)
         self.assertIsNone(self.asked(), "a DM needs no yt-dlp")
-        self.assertIn("NOT A NEW COPY", self.go("look", **test))
+        self.assertIn("NOT A NEW REEL", self.go("look", **test))
         self.assertEqual(seen, [("/burst.mp4", None)])
         self.assertIn("frames", self.go("zoom", re.search(r'zoom "([^"]+)"', out)[1], "4", "5"))
         reel("photo.jpg")
@@ -233,10 +242,15 @@ class Reel(unittest.TestCase):
         self.assertIn("LOOK AT", out)
         self.assertIn("could not be reached", out)
 
-    def test_handoff(self):
-        self.assertIn("Handoff is turned off", self.go("look", handoff="off"))
-        self.assertIn("Copy link", self.go("look"))
-        out = self.go("look", clip=IG + "reel/abc/", CODEX_SANDBOX="seatbelt")  # says why, instead of "nothing copied"
+    def test_says_how_to_send_one(self):
+        self.assertIn("not connected on this Mac yet", self.go("look"))
+        self.mailbox()
+        self.assertIn("murph.test", self.said)
+        self.assertIn("60 minutes", self.said)
+        out = self.go("look")
+        self.assertIn("Share > @murph.test", out)
+        self.assertNotIn("Copy link", out)
+        out = self.go("look", clip=IG + "reel/abc/", CODEX_SANDBOX="seatbelt")  # says why, instead of "no reel"
         self.assertIn("outside the sandbox", out)
         self.assertNotIn("NO REEL", out)
         self.assertEqual(self.code, 0)

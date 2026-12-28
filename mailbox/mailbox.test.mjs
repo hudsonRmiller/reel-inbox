@@ -78,12 +78,20 @@ test("murph: connect once with a code, then a shared reel arrives with a heart",
 
 test("murph: codes run out, strangers get one hello, nothing of theirs is kept", async () => {
   const w = world(), a = keys(), { code } = (await w.call("POST", "/pair", a.read)).json;
-  w.t += 16 * 60e3;
+  w.t += 61 * 60e3;
   await w.dm("111", { text: code }); assert.match(w.sent.at(-1).message.text, /run out/);
   const n = w.sent.length;
   await w.dm("333", { text: REEL }); await w.dm("333", { text: REEL });
-  assert.equal(w.sent.length, n + 1);
+  assert.equal(w.sent.length, n + 1); assert.match(w.sent.at(-1).message.text, /Install Murph from sendtomurph\.com/);
+  assert.ok(w.sent.at(-1).message.text.length < 1000);  // Instagram's limit
   assert.ok(![...w.store.data.values()].some((v) => String(v.v).includes("AbC")));
+});
+
+test("murph: other accounts on the same Meta app are left alone", async () => {
+  const w = world({ MURPH_ID: "777" }), a = keys(); await w.pair(a, "111");  // these arrive for account 999
+  await w.dm("111", { text: REEL }); assert.equal(w.sent.length, 0); assert.deepEqual(await w.inbox(a), []);
+  const m = world({ MURPH_ID: "999" }); await m.pair(a, "111"); await m.dm("111", { text: REEL });
+  assert.equal((await m.inbox(a)).length, 1);
 });
 
 test("murph: only Instagram's own signature counts", async () => {

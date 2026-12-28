@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Send to Murph</title>
-<meta name="description" content="Send reels to your AI. One line sets up Murph in Claude Code or Codex.">
-<meta property="og:title" content="Send reels to your AI">
-<meta property="og:description" content="One line sets up Murph in Claude Code or Codex.">
+<meta name="description" content="DM a reel to Murph and your AI builds from it. One line sets it up in Claude Code or Codex.">
+<meta property="og:title" content="DM reels to your AI">
+<meta property="og:description" content="DM a reel to Murph and your AI builds from it.">
 <meta property="og:image" content="https://sendtomurph.com/stop-wide.jpg">
 <meta name="theme-color" content="#d9c9b2">
 <link rel="icon" href="icon.jpg">
@@ -23,7 +23,7 @@ a { color: inherit; text-underline-offset: .18em; }
 .scene .go { opacity: 0; transition: opacity .28s; }
 .copied .scene .go { opacity: 1; }
 .setup { position: relative; z-index: 2; padding: clamp(1.5rem, 5vh, 4rem) clamp(1.5rem, 6vw, 6rem); max-width: 44rem; }
-h1 { font: 700 clamp(4rem, 9.5vw, 8rem)/.9 var(--sign); letter-spacing: -.005em; max-width: 7em; }
+h1 { font: 700 clamp(4rem, 9.5vw, 8rem)/.9 var(--sign); letter-spacing: -.005em; max-width: 7em; text-wrap: balance; }
 .how { margin-top: .9rem; max-width: 24em; }
 .line { margin-top: 1.4rem; background: var(--card); border-radius: 1.1rem; padding: .7rem .7rem .7rem 1.4rem; display: flex; align-items: center; justify-content: space-between; gap: 1rem; max-width: 36rem; box-shadow: 0 .6rem 1.6rem rgb(74 54 24 / .16); }
 #line { font-size: 1.35rem; font-weight: 600; line-height: 1.25; user-select: all; -webkit-user-select: all; }
@@ -61,27 +61,29 @@ code { font: .85em/1.6 ui-monospace, Menlo, monospace; overflow-wrap: anywhere; 
     <picture><source media="(min-width: 46.01rem)" srcset="go-wide.jpg"><img class="go" src="go.jpg" alt=""></picture>
   </div>
   <div class="setup">
-    <h1>Send reels to your AI</h1>
+    <h1>DM reels to your AI</h1>
     <p class="how">On your Mac, tell Claude Code or Codex:</p>
     <div class="line"><span id="line">Install Murph from <span class="whole">sendtomurph.com</span></span><button type="button" id="copy">Copy</button></div>
-    <p class="next" id="next" role="status">Your agent does the rest. It’s free.</p>
+    <p class="next" id="next" role="status">Then DM reels to @sendtomurph. It’s free.</p>
   </div>
 </main>
 <section class="after">
-  <h2>Then send one</h2>
-  <p>On a reel, tap Share, then Copy link. Within two minutes, tell your agent what you want: “make my site move like this reel.” TikTok and YouTube links work too.</p>
-  <p>For the link to reach your Mac, turn on Handoff on both: Settings, General, AirDrop &amp; Handoff. Or paste the link into the chat.</p>
+  <h2>Then DM Murph a reel</h2>
+  <p>Setup ends with a code. DM it to <a href="https://ig.me/m/sendtomurph">@sendtomurph</a> on Instagram, just once, so Murph knows which Mac is yours.</p>
+  <p>From then on, see a reel, tap Share and pick Murph. A heart means it arrived. Then tell your agent what you want: “make my site move like this reel.”</p>
+  <p>It works from anywhere, and a reel waits up to a day for you. TikTok or YouTube? DM Murph the link.</p>
 
   <h2>What setup does</h2>
   <p>Your agent downloads Murph from this site and runs its installer:</p>
   <pre><code>mkdir -p ~/.reel-inbox/app
 curl -fsSL https://sendtomurph.com/murph.tar.gz | tar -xz -C ~/.reel-inbox/app
 ~/.reel-inbox/app/install.sh</code></pre>
-  <p>Those three lines are the whole setup. There’s nothing to build or test.</p>
+  <p>Those three lines are the whole setup. There’s nothing to build or test. The last thing they print is the code to DM, for your agent to pass on to you.</p>
   <ul>
     <li>It adds one skill for Claude Code and Codex.</li>
     <li>It gets yt-dlp, the free tool that fetches videos (about 55 MB), and checks it’s the real one.</li>
-    <li>It needs macOS 13 or newer. No password, no account, and nothing left running.</li>
+    <li>It needs macOS 13 or newer. No password, no account to make, and nothing left running.</li>
+    <li>Reels you DM wait in our mailbox, locked, until your Mac picks them up, for a day at most. <a href="/privacy">What it keeps</a>.</li>
     <li>This site counts downloads per day, and keeps nothing about who you are. Your Mac doesn’t report back.</li>
     <li>It’s open source, under the MIT license. <a href="https://github.com/hudsonRmiller/reel-inbox">See the code on GitHub</a>.</li>
     <li>To remove it, run <code>~/.reel-inbox/app/install.sh --remove</code></li>

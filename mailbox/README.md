@@ -1,11 +1,11 @@
 # The mailbox
 
-Gets a reel from a phone to that person's own Mac, for the two routes that cannot use the shared clipboard. Made to run on Cloudflare at https://sendtomurph.com, the same address as the setup page in `site/`. Share to is on and Murph is off.
+Gets a reel from a phone to that person's own Mac. Made to run on Cloudflare at https://sendtomurph.com, the same address as the setup page in `site/`. Both routes are on.
 
 | Route | Taps | Needs |
 |---|---|---|
-| Share to | Share > Share to... > Send to Murph | This mailbox, and the shortcut that `reel connect` makes |
-| DM Murph | Share > Murph | This mailbox, plus the Meta steps below |
+| DM Murph (the main one) | Share > Murph | This mailbox, plus the Meta steps below |
+| Share to | Share > Share to... > Send to Murph | This mailbox, and the shortcut that `reel share` makes |
 
 It keeps a link (or Instagram's address for the video) and the caption, for a day at most, and deletes it once the Mac has it. The phone's key can add a reel but not read any. It never opens a link.
 
@@ -23,18 +23,17 @@ It runs on Cloudflare Workers, with one Durable Object as the database. Both are
 
 New Meta apps use "Unified login" (tokens start with `EA`). The older "Instagram login" is not offered to them, though its `IG` tokens still work here.
 
-1. An Instagram **professional** account for Murph, with "Allow access to messages" on.
+1. An Instagram **professional** account for Murph, with "Allow access to messages" on. Instagram may not show that switch until an app is connected; step 5 offers it.
 2. A published Meta app with that account connected and `instagram_basic` and `instagram_manage_messages` allowed. Its privacy page can be `https://sendtomurph.com/privacy`.
-3. Three secrets, each set with `npx wrangler secret put NAME`: `INSTAGRAM_APP_SECRET`, `INSTAGRAM_TOKEN` (the account's token; without it Murph listens but never replies), `INSTAGRAM_VERIFY_TOKEN` (any long random text).
+3. Two secrets, each set with `npx wrangler secret put NAME`: `INSTAGRAM_APP_SECRET`, and `INSTAGRAM_VERIFY_TOKEN` (any long random text).
 4. In the Meta app, under Configure webhooks, use `https://sendtomurph.com/instagram` and the same verify text, then turn on `messages`.
-5. Turn it on for the account too: POST to `https://graph.facebook.com/v27.0/ACCOUNT_ID/subscribed_apps` with `subscribed_fields=messages` and the account's token.
-6. Put the handle in `MURPH_HANDLE` in `wrangler.json` and deploy. While it is empty, nobody is offered a linking code.
+5. In the Meta app, press Generate token next to the account. Meta's window opens as your Facebook account, so choose Add another account, then log in with Instagram as Murph. Copy the token as soon as it shows: it is shown once, and the page can break when Meta switches accounts. Then run `node murph.mjs HANDLE` and paste it. That checks the token, stores it as the secret `INSTAGRAM_TOKEN`, sets `MURPH_HANDLE` and `MURPH_ID`, deploys, and turns on messages for that account only. `--check` does the checks alone, and `--off` stops people connecting.
 
 ## What has been tested
 
-On Dec 27, 2026, through another account: a reel sent as a DM arrived as an `ig_reel` with a normal instagram.com link, was linked to a Mac with a code, and opened there in about 8 seconds. The sender had no role on the app, and the business was not verified. That was one person on one day. Meta's [webhook page](https://developers.facebook.com/documentation/instagram-platform/webhooks/setup) lists Business Verification for production use, so it may still ask for it.
+On Dec 27, 2026, one person sent the code and then a reel to @sendtomurph. Murph replied, put a heart on the reel, and it opened on their Mac in about 7 seconds. In an earlier test through another account the reel arrived as an `ig_reel` with a normal instagram.com link, and the sender had no role on the app. The business is not verified. That was one person on one day. Meta's [webhook page](https://developers.facebook.com/documentation/instagram-platform/webhooks/setup) lists Business Verification for production use, so it may still ask for it.
 
-Not tested: Murph's replies, and the shortcut on a real iPhone. The first send within a minute of the very first deploy failed once with a 500; the cause was not caught and it has not come back. Temporary database errors are now retried.
+Not tested: other people's DMs to Murph, the hello for people who are not connected, and the shortcut on a real iPhone. The first send within a minute of the very first deploy failed once with a 500; the cause was not caught and it has not come back. Temporary database errors are now retried.
 
 ## The setup count
 

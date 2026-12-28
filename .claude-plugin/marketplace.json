@@ -2,6 +2,6 @@
   "name": "reel-inbox",
   "owner": { "name": "Send to Murph" },
   "plugins": [
-    { "name": "reel-inbox", "source": "./", "description": "Copy a reel, then tell your agent what you want." }
+    { "name": "reel-inbox", "source": "./", "description": "DM a reel to Murph, then tell your agent what you want." }
   ]
 }
