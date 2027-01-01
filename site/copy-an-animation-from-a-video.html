@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Recreate an animation from a video with AI</title>
+<meta name="description" content="How to turn a clip you like into working code with Claude Code or Codex: get closely spaced frames, describe the motion, then build and compare.">
+<link rel="canonical" href="https://sendtomurph.com/copy-an-animation-from-a-video">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Send to Murph">
+<meta property="og:url" content="https://sendtomurph.com/copy-an-animation-from-a-video">
+<meta property="og:title" content="Recreate an animation from a video">
+<meta property="og:description" content="How to turn a clip you like into working code with Claude Code or Codex: get closely spaced frames, describe the motion, then build and compare.">
+<meta property="og:image" content="https://sendtomurph.com/share.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#eadfcd">
+<link rel="icon" href="/icon.jpg">
+<link rel="stylesheet" href="/guide.css">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Article","@id":"https://sendtomurph.com/copy-an-animation-from-a-video","url":"https://sendtomurph.com/copy-an-animation-from-a-video","headline":"Recreate an animation from a video","name":"Recreate an animation from a video with AI","description":"How to turn a clip you like into working code with Claude Code or Codex: get closely spaced frames, describe the motion, then build and compare.","datePublished":"2027-01-01","dateModified":"2027-01-01","inLanguage":"en","image":"https://sendtomurph.com/motion-frames.jpg","author":{"@type":"Organization","name":"Send to Murph","url":"https://sendtomurph.com"},"publisher":{"@id":"https://sendtomurph.com/#org"},"about":{"@id":"https://sendtomurph.com/#app"}},{"@type":"Organization","@id":"https://sendtomurph.com/#org","name":"Send to Murph","url":"https://sendtomurph.com","logo":"https://sendtomurph.com/icon.jpg","sameAs":["https://www.instagram.com/sendtomurph/","https://github.com/hudsonRmiller/reel-inbox"]},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Murph","item":"https://sendtomurph.com/"},{"@type":"ListItem","position":2,"name":"Guides","item":"https://sendtomurph.com/guides"},{"@type":"ListItem","position":3,"name":"Recreate an animation from a video","item":"https://sendtomurph.com/copy-an-animation-from-a-video"}]},{"@type":"FAQPage","mainEntity":[{"@type":"Question","name":"Can AI turn a video into code?","acceptedAnswer":{"@type":"Answer","text":"It can write code that moves like the video. It’s rebuilding what it sees, not extracting the original project, so expect a few rounds."}},{"@type":"Question","name":"Does it work for websites and games?","acceptedAnswer":{"@type":"Answer","text":"Yes, both. We tested it on a bike jump in a small game: Codex counted the flips and matched the time in the air in under a minute."}}]}]}</script>
+</head>
+<body>
+<header><a class="home" href="/"><img src="/icon.jpg" alt="" width="40" height="40">Murph</a><a href="/guides">Guides</a></header>
+<main>
+<h1>Recreate an animation from a video</h1>
+<p class="answer">Give a coding agent closely spaced, time-stamped frames of the movement, not a description of it. Have it write down the timing first, then build, then compare its version with the clip. Claude Code and Codex can both do this from a reel you send them.</p>
+<p class="date">Checked January 1, 2027. Murph is our own free tool.</p>
+
+<figure class="wide"><img src="/motion-frames.jpg" width="1100" height="980" loading="lazy" alt="Eighteen frames, 0.12 seconds apart, of a soft pink ball squeezing through yellow rings on a blue background."><figcaption>One of our own clips, one frame about every 0.12 seconds. At this spacing the squash, the speed and the rhythm are all readable.</figcaption></figure>
+<h2>1. Get frames that are close together</h2>
+<p>One screenshot a second is enough to copy a layout. It’s useless for a bounce that lasts half a second. Aim for about 8 frames a second through the part you care about.</p>
+<p>Murph does this by itself: it finds the busiest part of the clip and samples it about every 0.12 seconds.</p>
+<section class="setup">
+  <h2>Set up Murph</h2>
+  <p>On your Mac, tell Claude Code or Codex:</p>
+  <div class="line"><span id="line">Install Murph from sendtomurph.com</span><button type="button" id="copy">Copy</button></div>
+  <p class="next" id="next" role="status">It ends with a code. DM that to <a href="https://ig.me/m/sendtomurph">@sendtomurph</a> once, then DM any reel. It’s free and open source.</p>
+</section>
+<h2>2. Ask for the motion in words first</h2>
+<p class="say">Before you write code, tell me what moves, how long each part takes, and where it speeds up or slows down.</p>
+<p>From the frames above, a good answer is: a soft ball meets a new ring about every 0.8 seconds, the rings get narrower, it pinches at the waist while the ring passes, and it springs back to round in about a tenth of a second. If that list is wrong, the code will be too, and it’s much quicker to fix here.</p>
+<h2>3. Say where it goes</h2>
+<p class="say">Make the cards on my pricing page enter like that. Keep my colors.</p>
+<p>Name the file or the part of the page. Say what to keep. You usually want the feel of a clip, not a copy of it.</p>
+<h2>4. Compare, then adjust one thing</h2>
+<p>Play yours next to the original. Then fix one thing at a time: “the landing is too stiff” works better than “make it smoother.” You can also ask it to look again at one moment, such as 1.2 to 1.6 seconds.</p>
+<h2>What it’s good and bad at</h2>
+<ul>
+<li><b>Good:</b> timing, order, squash and stretch, camera moves, scroll effects, game jumps.</li>
+<li><b>Harder:</b> realistic water, cloth and smoke, and anything that was filmed and not animated.</li>
+<li><b>Be fair:</b> use clips as reference. Copying someone’s finished work and calling it yours isn’t okay, and may not be legal.</li>
+</ul>
+<h2>Quick answers</h2>
+<h3>Can AI turn a video into code?</h3>
+<p>It can write code that moves like the video. It’s rebuilding what it sees, not extracting the original project, so expect a few rounds.</p>
+<h3>Does it work for websites and games?</h3>
+<p>Yes, both. We tested it on a bike jump in a small game: Codex counted the flips and matched the time in the air in under a minute.</p>
+<h2>Keep going</h2>
+<ul><li><a href="/send-reels-to-claude">How to send reels to Claude</a></li>
+<li><a href="/can-claude-watch-instagram-reels">Can Claude watch Instagram reels?</a></li>
+<li><a href="/can-codex-watch-videos">Can Codex watch videos?</a></li></ul>
+</main>
+<footer><p>Murph sends reels to your AI. <a href="/">Set it up</a>, read <a href="/what-is-murph">what it does</a> or see <a href="/privacy">what it keeps</a>.</p><p>Not made by or connected to Instagram, Anthropic or OpenAI.</p></footer>
+<script>
+const line = document.getElementById("line"), button = document.getElementById("copy"), next = document.getElementById("next");
+button.addEventListener("click", async () => {
+  try { await navigator.clipboard.writeText(line.textContent); }
+  catch { getSelection().selectAllChildren(line); next.textContent = "Press Command-C to copy the line."; return; }
+  button.textContent = "Copied";
+  next.textContent = /iPhone|Android/.test(navigator.userAgent) ? "Now paste it on your Mac, or just type it there." : "Now paste it into Claude Code or Codex.";
+});
+</script>
+</body>
+</html>

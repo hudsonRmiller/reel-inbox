@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Can Claude watch videos? How to show it one</title>
+<meta name="description" content="Claude takes images and documents, not video. Show it frames and a transcript instead. Here’s which way to go for each kind of video.">
+<link rel="canonical" href="https://sendtomurph.com/can-claude-watch-videos">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Send to Murph">
+<meta property="og:url" content="https://sendtomurph.com/can-claude-watch-videos">
+<meta property="og:title" content="Can Claude watch videos?">
+<meta property="og:description" content="Claude takes images and documents, not video. Show it frames and a transcript instead. Here’s which way to go for each kind of video.">
+<meta property="og:image" content="https://sendtomurph.com/share.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#eadfcd">
+<link rel="icon" href="/icon.jpg">
+<link rel="stylesheet" href="/guide.css">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Article","@id":"https://sendtomurph.com/can-claude-watch-videos","url":"https://sendtomurph.com/can-claude-watch-videos","headline":"Can Claude watch videos?","name":"Can Claude watch videos? How to show it one","description":"Claude takes images and documents, not video. Show it frames and a transcript instead. Here’s which way to go for each kind of video.","datePublished":"2027-01-01","dateModified":"2027-01-01","inLanguage":"en","image":"https://sendtomurph.com/what-claude-sees.jpg","author":{"@type":"Organization","name":"Send to Murph","url":"https://sendtomurph.com"},"publisher":{"@id":"https://sendtomurph.com/#org"},"about":{"@id":"https://sendtomurph.com/#app"}},{"@type":"Organization","@id":"https://sendtomurph.com/#org","name":"Send to Murph","url":"https://sendtomurph.com","logo":"https://sendtomurph.com/icon.jpg","sameAs":["https://www.instagram.com/sendtomurph/","https://github.com/hudsonRmiller/reel-inbox"]},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Murph","item":"https://sendtomurph.com/"},{"@type":"ListItem","position":2,"name":"Guides","item":"https://sendtomurph.com/guides"},{"@type":"ListItem","position":3,"name":"Can Claude watch videos?","item":"https://sendtomurph.com/can-claude-watch-videos"}]},{"@type":"FAQPage","mainEntity":[{"@type":"Question","name":"Can Claude watch videos?","acceptedAnswer":{"@type":"Answer","text":"Not directly. Anthropic’s upload list for Claude has documents and images (JPEG, PNG, GIF and WebP) and no video format. The way around it is to give Claude frames from the video, a transcript of it, or both. Claude Code can do that for you with a skill."}},{"@type":"Question","name":"Can I upload an MP4 to Claude?","acceptedAnswer":{"@type":"Answer","text":"MP4 isn’t on Anthropic’s list of supported files for Claude. In Claude Code you can point to a video file on your computer, and it can pull frames from it if a tool such as ffmpeg or a video skill is installed."}},{"@type":"Question","name":"Can Claude watch YouTube videos?","acceptedAnswer":{"@type":"Answer","text":"Not by playing them. Give it the transcript, or use a Claude Code skill that fetches frames and captions from the link."}},{"@type":"Question","name":"Can Claude hear a video?","acceptedAnswer":{"@type":"Answer","text":"Not from frames. It needs the sound turned into text first."}}]}]}</script>
+</head>
+<body>
+<header><a class="home" href="/"><img src="/icon.jpg" alt="" width="40" height="40">Murph</a><a href="/guides">Guides</a></header>
+<main>
+<h1>Can Claude watch videos?</h1>
+<p class="answer">Not directly. Anthropic’s upload list for Claude has documents and images (JPEG, PNG, GIF and WebP) and no video format. The way around it is to give Claude frames from the video, a transcript of it, or both. Claude Code can do that for you with a skill.</p>
+<p class="date">Checked January 1, 2027. Murph is our own free tool.</p>
+
+<p>You can check the current list yourself: <a href="https://support.claude.com/en/articles/8241126-upload-files-to-claude">Claude’s upload list</a>.</p>
+<h2>Pick the way that fits your video</h2>
+<div class="scroll stack"><table>
+<thead><tr><th>Your video</th><th>What Claude needs</th><th>Easiest way</th></tr></thead>
+<tbody>
+<tr><th>A talk, lesson or podcast</th><td data-l="What Claude needs">The words</td><td data-l="Easiest way">Paste the transcript into any Claude app</td></tr>
+<tr><th>A reel, TikTok or Short</th><td data-l="What Claude needs">The movement and look</td><td data-l="Easiest way"><a href="/send-reels-to-claude">DM it to Murph</a>, then ask Claude Code</td></tr>
+<tr><th>A screen recording of a bug</th><td data-l="What Claude needs">Frames around the problem</td><td data-l="Easiest way">Two or three screenshots, or a video skill in Claude Code</td></tr>
+<tr><th>A long YouTube video</th><td data-l="What Claude needs">Words, plus a few frames</td><td data-l="Easiest way">A <a href="/claude-code-watch-video-skill">video skill with transcripts</a></td></tr>
+</tbody></table></div>
+<h2>What “watching” means here</h2>
+<p>Claude looks at stills in order and works out what happened between them. More frames where things move fast makes that better. It’s how it can count bounces or describe a camera move without playing anything.</p>
+<figure class="wide"><img src="/what-claude-sees.jpg" width="1200" height="712" alt="Twelve frames from a 7-second clip, each stamped with its time: a reel climbs out of a phone, Murph the crossing guard stops traffic, the reel crosses and lands on a laptop."><figcaption>What the AI really gets: a 7-second clip of ours as 12 pictures, each stamped with its time. Murph also adds closer-spaced frames through the busiest part.</figcaption></figure>
+<section class="setup">
+  <h2>Set up Murph</h2>
+  <p>On your Mac, tell Claude Code or Codex:</p>
+  <div class="line"><span id="line">Install Murph from sendtomurph.com</span><button type="button" id="copy">Copy</button></div>
+  <p class="next" id="next" role="status">It ends with a code. DM that to <a href="https://ig.me/m/sendtomurph">@sendtomurph</a> once, then DM any reel. It’s free and open source.</p>
+</section>
+<h2>Quick answers</h2>
+<h3>Can I upload an MP4 to Claude?</h3>
+<p>MP4 isn’t on Anthropic’s list of supported files for Claude. In Claude Code you can point to a video file on your computer, and it can pull frames from it if a tool such as ffmpeg or a video skill is installed.</p>
+<h3>Can Claude watch YouTube videos?</h3>
+<p>Not by playing them. Give it the transcript, or use a Claude Code skill that fetches frames and captions from the link.</p>
+<h3>Can Claude hear a video?</h3>
+<p>Not from frames. It needs the sound turned into text first.</p>
+<h2>Keep going</h2>
+<ul><li><a href="/claude-code-watch-video-skill">Which video skill for Claude Code?</a></li>
+<li><a href="/can-claude-watch-instagram-reels">Can Claude watch Instagram reels?</a></li>
+<li><a href="/can-codex-watch-videos">Can Codex watch videos?</a></li></ul>
+</main>
+<footer><p>Murph sends reels to your AI. <a href="/">Set it up</a>, read <a href="/what-is-murph">what it does</a> or see <a href="/privacy">what it keeps</a>.</p><p>Not made by or connected to Instagram, Anthropic or OpenAI.</p></footer>
+<script>
+const line = document.getElementById("line"), button = document.getElementById("copy"), next = document.getElementById("next");
+button.addEventListener("click", async () => {
+  try { await navigator.clipboard.writeText(line.textContent); }
+  catch { getSelection().selectAllChildren(line); next.textContent = "Press Command-C to copy the line."; return; }
+  button.textContent = "Copied";
+  next.textContent = /iPhone|Android/.test(navigator.userAgent) ? "Now paste it on your Mac, or just type it there." : "Now paste it into Claude Code or Codex.";
+});
+</script>
+</body>
+</html>

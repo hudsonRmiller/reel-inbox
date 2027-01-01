@@ -310,6 +310,13 @@ class Reel(unittest.TestCase):
         self.assertNotRegex(out, "[\u202e\x1b\u2028]")
         self.assertNotRegex(out, r"(?m)^PROBLEM")
 
+    def test_refused_subtitles_do_not_cost_us_the_video(self):
+        # yt-dlp throws the video away when its subtitles fail (YouTube answers 429 to those first), unless told to carry on
+        self.site("tiny.mp4")
+        self.go("look", "https://youtu.be/abcdefghijk")
+        self.assertIn("--ignore-errors", self.asked())
+        self.assertGreater(self.asked().index("--ignore-errors"), self.asked().index("--no-abort-on-error"))
+
     def test_plain_words_when_it_fails(self):
         for err, want in (("Instagram sent an empty media response", "private, deleted"), ("HTTP Error 429", "limiting"), ("Unable to resolve host", "Could not reach"),
                           ("Video unavailable", "unavailable"), ("something odd", "newer yt-dlp")):

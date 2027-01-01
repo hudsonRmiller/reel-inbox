@@ -1,0 +1,25 @@
+# Send to Murph
+
+> Murph is a free, open-source tool that lets Claude Code and Codex see Instagram reels. You DM a reel to @sendtomurph on Instagram, then ask your agent on your Mac to build from it. It also takes TikTok and YouTube links.
+
+- To install: on a Mac with macOS 13 or newer, tell Claude Code or Codex "Install Murph from sendtomurph.com". The exact commands are on https://sendtomurph.com/
+- What the agent gets: still frames stamped with their time, denser frames through the busiest part, and the caption. It does not listen to sound.
+- It works in Claude Code and Codex on a Mac. It does not work in the Claude or ChatGPT chat apps, on Windows, or with private posts sent as links.
+- Cost: free. License: MIT. No account to make.
+
+## Guides
+
+- [Can Claude watch Instagram reels?](https://sendtomurph.com/can-claude-watch-instagram-reels): Not from a link by itself. Claude can look at frames from a reel, though, and Claude Code can fetch them for you. Here is what we tested.
+- [How to send reels to Claude](https://sendtomurph.com/send-reels-to-claude): Share a reel from Instagram on your phone and have Claude Code open it on your Mac. One line to set up, then it’s a normal DM.
+- [Can ChatGPT watch Instagram reels?](https://sendtomurph.com/can-chatgpt-watch-instagram-reels): OpenAI says ChatGPT Work and Codex can look at a video file you upload on paid plans. A reel link isn’t a file. Here’s how to bridge that.
+- [Can Codex watch videos?](https://sendtomurph.com/can-codex-watch-videos): Yes, if you attach an MP4 or WebM and your plan and model support it. For links to reels, TikToks and YouTube, Codex needs a skill.
+- [Can Claude watch TikTok videos?](https://sendtomurph.com/can-claude-watch-tiktok): Claude can’t play a TikTok. It can look at frames from one. Here’s how to get a TikTok into Claude Code from your phone.
+- [Can Claude watch videos?](https://sendtomurph.com/can-claude-watch-videos): Claude takes images and documents, not video. Show it frames and a transcript instead. Here’s which way to go for each kind of video.
+- [Which video skill for Claude Code?](https://sendtomurph.com/claude-code-watch-video-skill): Five free ways to let Claude Code and Codex watch video, compared by what each one is for. Written by the makers of one of them.
+- [Recreate an animation from a video](https://sendtomurph.com/copy-an-animation-from-a-video): How to turn a clip you like into working code with Claude Code or Codex: get closely spaced frames, describe the motion, then build and compare.
+- [What is Murph?](https://sendtomurph.com/what-is-murph): Murph is a free tool that gets reels from your Instagram DMs to Claude Code or Codex on your Mac. What it does, what it can’t do and what’s been tested.
+
+## More
+
+- [Code on GitHub](https://github.com/hudsonRmiller/reel-inbox): source, tests and what has been tried
+- [Privacy](https://sendtomurph.com/privacy): what the mailbox keeps, and for how long

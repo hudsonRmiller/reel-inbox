@@ -452,7 +452,8 @@ func fetch(_ link: Link, _ folder: URL, _ want: Int?) throws -> [String: Any] {
                 "-f", "bv[vcodec^=avc][protocol^=http]/b[vcodec^=avc]/b[vcodec^=h264]/b[ext=mp4]/b", "-S", "res:720,ext:mp4",
                 "-o", tmp.path.replacingOccurrences(of: "%", with: "%%") + "/%(playlist_index|1)03d.%(ext)s"]
     args += insta ? ["--write-thumbnail", "--ignore-no-formats-error", "--playlist-items", want.map(String.init) ?? "1:20"]
-        : ["--write-subs", "--write-auto-subs", "--sub-langs", "en,en-US,en-orig,eng-US", "--sub-format", "vtt/best"]
+        // words are a bonus: with --ignore-errors, a site that refuses them no longer costs us the video
+        : ["--write-subs", "--write-auto-subs", "--sub-langs", "en,en-US,en-orig,eng-US", "--sub-format", "vtt/best", "--ignore-errors"]
     guard let r = run(try fetcher(), args + ["--", link.url], timeout: 300) else {
         throw Problem(text: "The download took over 5 minutes, so it was stopped. Try again. " + sendFile)
     }

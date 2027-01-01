@@ -1,0 +1,6 @@
+# Search engines and AI assistants are all welcome.
+User-agent: *
+Content-Signal: search=yes, ai-input=yes, ai-train=yes
+Allow: /
+
+Sitemap: https://sendtomurph.com/sitemap.xml
